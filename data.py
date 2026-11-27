@@ -48,6 +48,7 @@ def get_vix():
 # 2. RECUPERATION DES DONNEES EUROSTAT
 # ==========================================
 
+
 def get_eurostat_data(dataset, filters, start_period):
     url = (
         "https://ec.europa.eu/eurostat/api/"
@@ -56,7 +57,7 @@ def get_eurostat_data(dataset, filters, start_period):
     )
 
     params = {
-        "lang": "en",
+        "lang": "EN",
         "format": "JSON",
         **filters,
         "sinceTimePeriod": start_period
@@ -64,8 +65,17 @@ def get_eurostat_data(dataset, filters, start_period):
 
     try:
         response = requests.get(url, params=params, timeout=30)
+
+        print(f"\n--- EUROSTAT : {dataset} ---")
+        print("URL :", response.url)
+        print("HTTP :", response.status_code)
+
         response.raise_for_status()
         body = response.json()
+
+        if "error" in body:
+            print("Erreur API :", body["error"])
+            return None
 
         dimensions = body["id"]
         categories = []
@@ -98,6 +108,7 @@ def get_eurostat_data(dataset, filters, start_period):
         df = pd.DataFrame(rows)
 
         if df.empty:
+            print("ATTENTION : aucune observation récupérée")
             return None
 
         time_column = next(
@@ -106,9 +117,9 @@ def get_eurostat_data(dataset, filters, start_period):
         )
 
         if time_column is None:
+            print("ERREUR : dimension temporelle absente")
             return None
 
-        # Conversion des dates trimestrielles et mensuelles
         dates = df[time_column].astype(str)
 
         if dates.str.contains("-Q").any():
@@ -122,12 +133,13 @@ def get_eurostat_data(dataset, filters, start_period):
         df = df.dropna(subset=["Date"])
         df = df.sort_values("Date")
 
+        print(f"SUCCÈS : {len(df)} observations récupérées")
+
         return df[["Date", "Value"]].reset_index(drop=True)
 
     except Exception as error:
-        print(f"Erreur Eurostat ({dataset}): {error}")
+        print(f"ERREUR EUROSTAT ({dataset}) : {repr(error)}")
         return None
-
 
 # ==========================================
 # 3. CROISSANCE DU PIB
